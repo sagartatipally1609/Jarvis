@@ -31,12 +31,18 @@ import androidx.core.content.ContextCompat
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var recognizer: SpeechRecognizer? = null
     private val memory by lazy { getSharedPreferences("jarvis_memory", MODE_PRIVATE) }
+    private val jarvisBackendUrl = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev"
+    private val networkExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +57,53 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun speak(message: String) {
         if (ttsReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+    }
+
+
+    private fun askChatGpt(message: String, onResult: (String) -> Unit) {
+        if (jarvisBackendUrl.contains("YOUR-WORKER")) {
+            onResult("ChatGPT backend is not deployed yet. Please complete the one-time Cloudflare setup.")
+            return
+        }
+        statusMessage("Connecting to ChatGPT…")
+        networkExecutor.execute {
+            val result = try {
+                val connection = (URL("${jarvisBackendUrl.trimEnd('/')}/chat").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                connection.outputStream.use { it.write(JSONObject().put("message", message).toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                if (code !in 200..299) "ChatGPT service error ($code). Please check the backend setup."
+                else {
+                    val response = JSONObject(body)
+                    val output = response.optJSONArray("output") ?: org.json.JSONArray()
+                    val texts = mutableListOf<String>()
+                    for (i in 0 until output.length()) {
+                        val item = output.optJSONObject(i) ?: continue
+                        val content = item.optJSONArray("content") ?: continue
+                        for (j in 0 until content.length()) {
+                            val part = content.optJSONObject(j) ?: continue
+                            if (part.optString("type") == "output_text") texts.add(part.optString("text"))
+                        }
+                    }
+                    texts.joinToString(" ").ifBlank { "ChatGPT responded, but did not return a spoken message." }
+                }
+            } catch (e: Exception) {
+                "I couldn't reach ChatGPT. Check your internet connection and backend URL."
+            }
+            runOnUiThread { onResult(result) }
+        }
+    }
+
+    private fun statusMessage(value: String) {
+        runOnUiThread { /* UI status is updated by the calling screen. */ }
     }
 
     private fun handleCommand(raw: String): String {
@@ -135,8 +188,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 startListening(
                     onText = { text ->
                         transcript = text
-                        response = handleCommand(text)
-                        speak(response)
+                        askChatGpt(text) { result -> response = result; speak(result); status = "Done" }
                         status = "Done"
                         listening = false
                     },
@@ -171,8 +223,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 startListening(
                                     onText = { text ->
                                         transcript = text
-                                        response = handleCommand(text)
-                                        speak(response)
+                                        askChatGpt(text) { result -> response = result; speak(result); status = "Done" }
                                         status = "Done"
                                         listening = false
                                     },
