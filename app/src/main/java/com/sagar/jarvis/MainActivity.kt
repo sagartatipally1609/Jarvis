@@ -56,6 +56,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun handleCommand(raw: String): String {
         val command = raw.trim()
         val lower = command.lowercase(Locale.getDefault())
+        val appRequest = listOf("open ", "launch ", "start ").firstOrNull { lower.startsWith(it) }
+        if (appRequest != null) {
+            val requestedApp = command.substring(appRequest.length).trim()
+                .removeSuffix(" please").trim()
+            if (requestedApp.isBlank()) return "Which app should I open?"
+            return openInstalledApp(requestedApp)
+        }
         return when {
             lower.startsWith("remember ") -> {
                 val note = command.substringAfter("remember ").trim()
@@ -75,6 +82,41 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             lower.startsWith("hello") || lower.startsWith("hi") ->
                 "Hello. I am Jarvis. How can I help?"
             else -> "I heard: $command. The local language model is not connected yet."
+        }
+    }
+
+
+    private fun openInstalledApp(requestedName: String): String {
+        val wanted = requestedName.lowercase(Locale.getDefault())
+        val aliases = mapOf(
+            "whatsapp" to listOf("whatsapp", "wa business"),
+            "youtube" to listOf("youtube"),
+            "chrome" to listOf("chrome"),
+            "settings" to listOf("settings"),
+            "phone" to listOf("phone", "dialer"),
+            "camera" to listOf("camera"),
+            "messages" to listOf("messages", "messaging"),
+            "maps" to listOf("maps", "google maps"),
+            "gmail" to listOf("gmail"),
+            "photos" to listOf("photos", "gallery")
+        )
+        val terms = aliases[wanted] ?: listOf(wanted)
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = packageManager.queryIntentActivities(launcher, 0)
+        val match = matches.firstOrNull { info ->
+            val label = info.loadLabel(packageManager).toString().lowercase(Locale.getDefault())
+            terms.any { term -> label == term || label.contains(term) }
+        }
+        val launchIntent = match?.activityInfo?.let { info ->
+            packageManager.getLaunchIntentForPackage(info.packageName)
+        }
+        if (launchIntent == null) return "I couldn't find an app named $requestedName."
+        return try {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launchIntent)
+            "Opening ${match.loadLabel(packageManager)}."
+        } catch (_: Exception) {
+            "I couldn't open $requestedName."
         }
     }
 
