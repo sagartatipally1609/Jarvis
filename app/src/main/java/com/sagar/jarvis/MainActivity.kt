@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var recognizer: SpeechRecognizer? = null
     private val memory by lazy { getSharedPreferences("jarvis_memory", MODE_PRIVATE) }
-    private val jarvisBackendUrl = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev"
+    private val jarvisBackendUrl = "https://jarvis.sagartatipally1609.workers.dev"
     private val networkExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
