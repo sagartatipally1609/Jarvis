@@ -1,4 +1,4 @@
-name: Deploy Jarvis ChatGPT backend
+name: Deploy Jarvis DeepSeek backend
 on:
   push:
     branches: [ main ]
