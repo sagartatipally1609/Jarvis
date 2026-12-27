@@ -60,12 +60,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
 
-    private fun askChatGpt(message: String, onResult: (String) -> Unit) {
+    private fun askJarvis(message: String, onResult: (String) -> Unit) {
         if (jarvisBackendUrl.contains("YOUR-WORKER")) {
-            onResult("ChatGPT backend is not deployed yet. Please complete the one-time Cloudflare setup.")
+            onResult("Jarvis AI backend is not deployed yet. Please complete the one-time Cloudflare setup.")
             return
         }
-        statusMessage("Connecting to ChatGPT…")
+        statusMessage("Connecting to DeepSeek…")
         networkExecutor.execute {
             val result = try {
                 val connection = (URL("${jarvisBackendUrl.trimEnd('/')}/chat").openConnection() as HttpURLConnection).apply {
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val body = stream.bufferedReader().use { it.readText() }
                 connection.disconnect()
-                if (code !in 200..299) "ChatGPT service error ($code). Please check the backend setup."
+                if (code !in 200..299) "Jarvis AI service error ($code). Please check the backend setup."
                 else {
                     val response = JSONObject(body)
                     val output = response.optJSONArray("output") ?: org.json.JSONArray()
@@ -93,10 +93,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             if (part.optString("type") == "output_text") texts.add(part.optString("text"))
                         }
                     }
-                    texts.joinToString(" ").ifBlank { "ChatGPT responded, but did not return a spoken message." }
+                    texts.joinToString(" ").ifBlank { "DeepSeek responded, but did not return a spoken message." }
                 }
             } catch (e: Exception) {
-                "I couldn't reach ChatGPT. Check your internet connection and backend URL."
+                "I couldn't reach DeepSeek. Check your internet connection and backend URL."
             }
             runOnUiThread { onResult(result) }
         }
@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 startListening(
                     onText = { text ->
                         transcript = text
-                        askChatGpt(text) { result -> response = result; speak(result); status = "Done" }
+                        askJarvis(text) { result -> response = result; speak(result); status = "Done" }
                         status = "Done"
                         listening = false
                     },
@@ -223,7 +223,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 startListening(
                                     onText = { text ->
                                         transcript = text
-                                        askChatGpt(text) { result -> response = result; speak(result); status = "Done" }
+                                        askJarvis(text) { result -> response = result; speak(result); status = "Done" }
                                         status = "Done"
                                         listening = false
                                     },
