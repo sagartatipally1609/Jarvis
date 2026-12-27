@@ -35,6 +35,7 @@ export default {
     const payload = {
       model: env.DEEPSEEK_MODEL || "deepseek-flash",
       instructions: SYSTEM_PROMPT,
+      reasoning: { effort: "none" },
       tools: TOOLS,
       input: body.input || body.message
     };
